@@ -1,5 +1,7 @@
 # ADIOS2 — bbstage fork
 
+[![CI](https://github.com/denisbertini/ADIOS2/actions/workflows/bbstage-ci.yml/badge.svg)](https://github.com/denisbertini/ADIOS2/actions/workflows/bbstage-ci.yml)
+
 Fork of [ORNL ADIOS2](https://github.com/ornladios/ADIOS2) adding
 **bbstage**: a write-only engine with node-local staging and asynchronous
 drain that decouples checkpoint cost from the final store's speed and

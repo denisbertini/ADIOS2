@@ -1,0 +1,102 @@
+name: CI
+
+# bbstage engine gate only: build this ADIOS2 fork and run the bbstage
+# test suite (ctest -R Bbstage). Every test writes with bbstage and reads
+# back with the stock bp5 engine, so passing CI means "bbstage still
+# produces byte-exact standard BP5" - durable, aggregate and staged
+# close modes, plus streaming visibility of drained steps.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: bbstage-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bbstage-gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      BUILD_TYPE: Release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build zlib1g-dev \
+            mpich libmpich-dev
+
+      - name: Configure (MPI, minimal engines, testing on)
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=$BUILD_TYPE \
+            -DADIOS2_USE_MPI=ON \
+            -DADIOS2_BUILD_TESTING=ON \
+            -DADIOS2_BUILD_EXAMPLES=OFF \
+            -DADIOS2_USE_Blosc=OFF -DADIOS2_USE_Blosc2=OFF \
+            -DADIOS2_USE_BZip2=OFF -DADIOS2_USE_Python=OFF \
+            -DADIOS2_USE_HDF5=OFF -DADIOS2_USE_DataMan=OFF \
+            -DADIOS2_USE_DataSpaces=OFF -DADIOS2_USE_ZeroMQ=OFF \
+            -DADIOS2_USE_CURL=OFF -DADIOS2_USE_SSC=OFF \
+            2>&1 | tee ${RUNNER_TEMP}/configure.log
+
+      - name: Build
+        run: cmake --build build 2>&1 | tee ${RUNNER_TEMP}/build.log
+
+      - name: bbstage engine tests (durable, staged, aggregate, streaming)
+        run: |
+          ctest --test-dir build -R Bbstage --output-on-failure \
+            2>&1 | tee ${RUNNER_TEMP}/ctest.log
+
+      - name: Verify bbstage engine is actually compiled in
+        run: |
+          # the suite above only passes if the engine exists; this guard
+          # makes its accidental exclusion (wrong CMake flag, WIN32
+          # branch...) fail loudly instead of silently
+          n=$(ctest --test-dir build -N -R Bbstage | grep -c 'Test #')
+          echo "bbstage tests discovered: $n"
+          test "$n" -ge 4
+
+      # CI logs are not anonymously readable; on failure, publish the
+      # captured step logs as an issue so maintainers can debug without
+      # Actions log permissions.
+      - name: Publish failure log as issue (debug aid)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          {
+            for f in configure build ctest; do
+              echo "===== $f ====="
+              tail -c 15000 "${RUNNER_TEMP}/$f.log" 2>/dev/null || echo "(missing)"
+            done
+          } > ${RUNNER_TEMP}/full.log
+          tail -c 50000 ${RUNNER_TEMP}/full.log > ${RUNNER_TEMP}/log.txt
+          RUN_ID="$RUN_ID" python3 - <<'PY'
+          import json, os, urllib.request
+          body = open(os.path.join(os.environ["RUNNER_TEMP"], "log.txt")).read()
+          data = json.dumps({
+              "title": "CI failure log (run {})".format(os.environ["RUN_ID"]),
+              "body": "Automatic issue from the failing CI run; safe to "
+                      "close.\n\n```\n" + body + "\n```",
+              "labels": ["bug"],
+          }).encode()
+          url = "https://api.github.com/repos/{}/issues".format(
+              os.environ["GITHUB_REPOSITORY"])
+          req = urllib.request.Request(url, data=data, headers={
+              "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28"})
+          r = urllib.request.urlopen(req)
+          print("published", r.status, json.load(r)["html_url"])
+          PY
