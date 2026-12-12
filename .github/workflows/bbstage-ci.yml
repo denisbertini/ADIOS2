@@ -56,8 +56,10 @@ jobs:
         run: |
           ctest --test-dir build -R Bbstage --output-on-failure \
             2>&1 | tee ${RUNNER_TEMP}/ctest.log
-          # ctest exits 0 on a filter matching zero tests: demand evidence
-          grep -E "100% tests passed, 0 tests failed out of [1-9]" \
+          # ctest exits 0 on a filter matching zero tests: demand evidence.
+          # accept both summary formats ("... , 0 tests failed out of N"
+          # pre-3.21 and "... out of N" in current ctest)
+          grep -E "100% tests passed.*out of [1-9]" \
             ${RUNNER_TEMP}/ctest.log
 
       - name: Verify bbstage engine is actually compiled in
