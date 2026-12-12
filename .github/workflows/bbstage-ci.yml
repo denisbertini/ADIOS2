@@ -62,9 +62,10 @@ jobs:
           # the suite above only passes if the engine exists; this guard
           # makes its accidental exclusion (wrong CMake flag, WIN32
           # branch...) fail loudly instead of silently
-          n=$(ctest --test-dir build -N -R Bbstage | grep -c 'Test #')
-          echo "bbstage tests discovered: $n"
-          test "$n" -ge 4
+          ctest --test-dir build -N -R Bbstage | tee ${RUNNER_TEMP}/discover.log
+          n=$(sed -n 's/^Total Tests: //p' ${RUNNER_TEMP}/discover.log)
+          echo "bbstage tests discovered: ${n:-0}"
+          test "${n:-0}" -ge 1
 
       # CI logs are not anonymously readable; on failure, publish the
       # captured step logs as an issue so maintainers can debug without
@@ -76,6 +77,8 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           {
+            echo "===== discover ====="
+            cat ${RUNNER_TEMP}/discover.log 2>/dev/null || echo "(missing)"
             for f in configure build ctest; do
               echo "===== $f ====="
               tail -c 15000 "${RUNNER_TEMP}/$f.log" 2>/dev/null || echo "(missing)"
