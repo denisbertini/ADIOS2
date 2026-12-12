@@ -40,6 +40,7 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=$BUILD_TYPE \
             -DADIOS2_USE_MPI=ON \
+            -DADIOS2_USE_Fortran=OFF \
             -DBUILD_TESTING=ON \
             -DADIOS2_BUILD_EXAMPLES=OFF \
             -DADIOS2_USE_Blosc=OFF -DADIOS2_USE_Blosc2=OFF \
@@ -49,8 +50,13 @@ jobs:
             -DADIOS2_USE_CURL=OFF -DADIOS2_USE_SSC=OFF \
             2>&1 | tee ${RUNNER_TEMP}/configure.log
 
-      - name: Build
-        run: cmake --build build 2>&1 | tee ${RUNNER_TEMP}/build.log
+      - name: Build (only the bbstage gate and its deps)
+        # `--build build` with no target compiles the ENTIRE upstream test
+        # suite + tools (~12 min on 2-core runners) to run one 9 s test.
+        # Ninja then builds just: core lib, gtest, this test binary.
+        run: |
+          cmake --build build --target Test.Engine.Bbstage.WriteRead \
+            2>&1 | tee ${RUNNER_TEMP}/build.log
 
       - name: bbstage engine tests (durable, staged, aggregate, streaming)
         run: |
