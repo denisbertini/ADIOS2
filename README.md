@@ -1,6 +1,6 @@
 # ADIOS2 — bbstage fork
 
-[![CI](https://github.com/denisbertini/ADIOS2/actions/workflows/bbstage-ci.yml/badge.svg)](https://github.com/denisbertini/ADIOS2/actions/workflows/bbstage-ci.yml)
+[![docs](https://img.shields.io/badge/docs-bbstage--docs-blue)](https://denisbertini.github.io/bbstage-docs/) [![CI](https://github.com/denisbertini/ADIOS2/actions/workflows/bbstage-ci.yml/badge.svg)](https://github.com/denisbertini/ADIOS2/actions/workflows/bbstage-ci.yml) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE) [![release](https://img.shields.io/github/v/tag/denisbertini/ADIOS2?label=bbstage&filter=bbstage-*&sort=semver)](https://github.com/denisbertini/ADIOS2/tags)
 
 Fork of [ORNL ADIOS2](https://github.com/ornladios/ADIOS2) adding
 **bbstage**: a write-only engine with node-local staging and asynchronous
